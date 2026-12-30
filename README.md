@@ -2,9 +2,12 @@
 
 *Types what you meant. Keeps what you said. Never goes online.*
 
-An Android keyboard from the Herd of Helpers, part of the 🦒 Never Forget family. This folder holds the
+An Android keyboard from the Herd of Helpers, part of the 🦒 Never Forget family. This repository holds the
 **prototype**: real enough to install and use, not yet the store app. Plan:
 <https://claude.ai/artifact/8x2qLkMs4sZiJe7vdaaMaR>
+
+Moved here from `real-raven575/vcge-lab` (folder `helper-board/`) on 2026-12-30, with its full history. Builds
+number on from there: build = run number + 200.
 
 ## The three promises (on by default)
 

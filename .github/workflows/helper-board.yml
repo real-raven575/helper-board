@@ -1,14 +1,13 @@
 # Helper Board prototype: keyboard rules tests, the installable Android app, a no-internet check, and a smoke run on
 # an Android 14 emulator (installs the keyboard, turns it on, opens a text box, and fails on any crash).
-# Only runs when helper-board/ or this file changes. The APK is a debug build for sideloading and testing.
+# The APK is a debug build for sideloading and testing. Build number = run number + 200 (this repository's runs
+# restart at 1, and the phone only installs a higher number over an older build; vcge-lab stopped at 178).
 name: Helper Board
 
 on:
   push:
     branches: [main]
-    paths: ['helper-board/**', '.github/workflows/helper-board.yml']
   pull_request:
-    paths: ['helper-board/**', '.github/workflows/helper-board.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,11 +26,11 @@ jobs:
     # made somewhere else, the cache never saved it ("path does not exist"), and every build needed an uninstall.
     env:
       ANDROID_USER_HOME: /home/runner/.android
-    defaults:
-      run:
-        working-directory: helper-board
+      HB_BUILD_BASE: '200'
     steps:
       - uses: actions/checkout@v4
+      - name: Build number
+        run: echo "BUILD=$((GITHUB_RUN_NUMBER + HB_BUILD_BASE))" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,13 +39,15 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
-      # Keep the same debug signing key from build to build, so a new build installs over the old one (your takes
-      # and settings stay). Without this every run makes a new key and the phone makes you uninstall first.
-      - name: Reuse the debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: helper-board-debug-keystore-v1
+      # The same debug signing key as every earlier build (moved from vcge-lab's build cache into this secret on
+      # 12-30), so a new build installs over the old one and your takes and settings stay. Never makes a new key.
+      - name: Put the signing key in place
+        env:
+          KEY: ${{ secrets.HB_DEBUG_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEY" || { echo "::error::The signing key secret is missing; refusing to make a new key."; exit 1; }
+          mkdir -p "$ANDROID_USER_HOME"
+          printf '%s' "$KEY" | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
 
       - name: Keyboard rules tests (core)
         run: gradle :core:test --console=plain
@@ -99,22 +100,22 @@ jobs:
           echo "OK: no internet permission."
 
       - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "helper-board-proto-${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "helper-board-proto-${{ env.BUILD }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: helper-board-proto-${{ github.run_number }}
-          path: helper-board/helper-board-proto-${{ github.run_number }}.apk
+          name: helper-board-proto-${{ env.BUILD }}
+          path: helper-board-proto-${{ env.BUILD }}.apk
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: helper-board-reports-${{ github.run_number }}
+          name: helper-board-reports-${{ env.BUILD }}
           path: |
-            helper-board/core/build/reports/tests/
-            helper-board/app/build/reports/lint-results-debug.html
-            helper-board/permissions.txt
+            core/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+            permissions.txt
           retention-days: 14
 
   emulator:
@@ -125,11 +126,15 @@ jobs:
     # Write is only for the last step: it replaces the helper-board-shots branch (raven575 card 19:07 UTC 12-28).
     permissions:
       contents: write
+    env:
+      HB_BUILD_BASE: '200'
     steps:
       - uses: actions/checkout@v4
+      - name: Build number
+        run: echo "BUILD=$((GITHUB_RUN_NUMBER + HB_BUILD_BASE))" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
-          name: helper-board-proto-${{ github.run_number }}
+          name: helper-board-proto-${{ env.BUILD }}
           path: apk
       - name: Enable KVM
         run: |
@@ -145,12 +150,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            bash helper-board/ci/emulator-smoke.sh apk/helper-board-proto-${{ github.run_number }}.apk shots
-            bash helper-board/ci/creative-shots.sh shots/creative
+            bash ci/emulator-smoke.sh apk/helper-board-proto-${{ env.BUILD }}.apk shots
+            bash ci/creative-shots.sh shots/creative
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: helper-board-screenshots-${{ github.run_number }}
+          name: helper-board-screenshots-${{ env.BUILD }}
           path: shots/
           retention-days: 14
       # Creative's screenshots (CRTV-0143/0144) on one branch git can fetch, replaced each run (one commit, no history),
@@ -161,8 +166,8 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           cd shots/creative
-          echo "Helper Board build ${{ github.run_number }}, commit ${{ github.sha }}" > BUILD.txt
+          echo "Helper Board build ${{ env.BUILD }}, commit ${{ github.sha }}" > BUILD.txt
           git init -q -b helper-board-shots
           git add .
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Creative screenshots, build ${{ github.run_number }}"
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Creative screenshots, build ${{ env.BUILD }}"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" helper-board-shots

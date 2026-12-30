@@ -12,8 +12,11 @@ android {
         applicationId = "com.herdofhelpers.helperboard.proto"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}-proto"
+        // Build number = run number + HB_BUILD_BASE (200 since the move to its own repository: runs restart at 1, and
+        // a phone only installs a higher number over an older build).
+        val build = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("HB_BUILD_BASE") ?: "0").toInt()
+        versionCode = build
+        versionName = "0.1.$build-proto"
         // Phones (arm64) and the CI emulator (x86_64) only, to keep the model runtime from quadrupling the APK.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
