@@ -648,7 +648,8 @@ class HelperBoardIme : InputMethodService() {
         floater.hide()  // the keyboard is back; its own 🎙 key shows the take is still recording
         // CI screenshots only: open the hold-123 list on its own, so the list can be pictured (CRTV-0147 owed shot).
         if (testHold) { testHold = false; main.postDelayed({
-            keyViews.firstOrNull { it.first.kind == KeyKind.MODE_NUMBERS || it.first.kind == KeyKind.MODE_ABC }?.second?.performLongClick()
+            keyViews.firstOrNull { (it.first.kind == KeyKind.MODE_NUMBERS || it.first.kind == KeyKind.MODE_ABC) && it.second.isShown }
+                ?.second?.performLongClick()
         }, 1600) }
         if (recorder == null && deferBox != null) {
             if (boxId(info) == deferBox && SystemClock.uptimeMillis() - deferAt < DEFER_MS) {

@@ -44,6 +44,14 @@ scrollto() {  # scroll the page until the first view whose text or name starts w
   local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$b"
   [[ -n "${y2:-}" && "$y1" -gt 500 ]] && adb shell input swipe 300 "$y1" 300 400 800
 }
+scrollfind() {  # swipe down the page (up to 14 times) until $1 is on screen, then bring it near the top
+  local i
+  for i in $(seq 1 14); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 0
+    if adb shell cat /sdcard/ui.xml | grep -q -E "(text|content-desc)=\"$1"; then scrollto "$1"; return 0; fi
+    adb shell input swipe 450 1700 450 700 600; sleep 1
+  done
+}
 for cfg in "cover-upright 904x2316 420 0" "cover-sideways 904x2316 420 1" "inner-upright 1856x2160 420 0" "inner-sideways 1856x2160 420 1"; do
   read -r NAME SIZE DENS ROT <<<"$cfg"
   echo "=== Creative shots: $NAME ==="
@@ -70,7 +78,7 @@ for cfg in "cover-upright 904x2316 420 0" "cover-sideways 904x2316 420 1" "inner
   if [[ "$NAME" == cover-upright ]]; then
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
     adb shell am start -W -f 0x10008000 -n "$ACT" --es open "'⭐ Everyday'" --es settingsMode advanced >/dev/null 2>&1 || true
-    sleep 2; scrollto "Key buzz strength"; sleep 1; shot "$NAME-settings-01-dial"
+    sleep 2; scrollfind "Key buzz strength"; sleep 1; shot "$NAME-settings-01-dial"
   fi
   # Phone preview check (CRTV-0148 check of build 172): tap a chip low on the Number pad part; the changed row
   # should scroll up above the docked preview.
