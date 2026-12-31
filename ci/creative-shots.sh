@@ -114,7 +114,7 @@ for cfg in "cover-upright 904x2316 420 0" "cover-sideways 904x2316 420 1" "inner
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   adb shell settings put system user_rotation "$ROT"; sleep 2
   adb shell am start -W -f 0x10008000 -n "$ACT" --ez focusTry true --ez tryHold true >/dev/null 2>&1 || true
-  sleep 2; tapbox; sleep 3; shot "$NAME-keyboard-hold123"
+  sleep 2; tapbox; sleep 6; adb logcat -d -s HBTEST:I | grep hold123 | tail -2 || true; shot "$NAME-keyboard-hold123"
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 done

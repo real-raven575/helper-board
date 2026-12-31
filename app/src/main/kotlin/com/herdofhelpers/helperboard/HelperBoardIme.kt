@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -647,10 +648,17 @@ class HelperBoardIme : InputMethodService() {
         super.onStartInputView(info, restarting)
         floater.hide()  // the keyboard is back; its own 🎙 key shows the take is still recording
         // CI screenshots only: open the hold-123 list on its own, so the list can be pictured (CRTV-0147 owed shot).
-        if (testHold) { testHold = false; main.postDelayed({
-            keyViews.firstOrNull { (it.first.kind == KeyKind.MODE_NUMBERS || it.first.kind == KeyKind.MODE_ABC) && it.second.isShown }
-                ?.second?.performLongClick()
-        }, 1600) }
+        // Sideways the keyboard is drawn again after it opens, which closed the list (builds 201/202), so it holds
+        // again until the list is really up (up to 4 tries, 1.2 s apart).
+        if (testHold) { testHold = false
+            fun hold(left: Int) { main.postDelayed({
+                if (altBar?.visibility == View.VISIBLE && altBar?.isShown == true) return@postDelayed
+                val k = keyViews.firstOrNull { (it.first.kind == KeyKind.MODE_NUMBERS || it.first.kind == KeyKind.MODE_ABC) && it.second.isShown }
+                Log.i("HBTEST", "hold123 try=${5 - left} key=${k != null}")
+                k?.second?.performLongClick(); if (left > 1) hold(left - 1)
+            }, 1200) }
+            hold(4)
+        }
         if (recorder == null && deferBox != null) {
             if (boxId(info) == deferBox && SystemClock.uptimeMillis() - deferAt < DEFER_MS) {
                 val text = heldLive.toString().trim(); heldLive.setLength(0)
