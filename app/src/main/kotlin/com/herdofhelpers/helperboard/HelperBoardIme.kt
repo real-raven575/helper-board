@@ -1231,12 +1231,14 @@ class HelperBoardIme : InputMethodService() {
         keys.firstOrNull { it.kind == KeyKind.SETTINGS }?.let { k -> actions[k.label] = { onKey(k) } }
         val cls = padClass()
         for (kind in com.herdofhelpers.helperboard.core.NumberPads.offered(cls)) {
-            val name = when (kind) { com.herdofhelpers.helperboard.core.PadKind.NUMBER -> "Number"
-                com.herdofhelpers.helperboard.core.PadKind.ARROWS -> "Arrows"; com.herdofhelpers.helperboard.core.PadKind.COMBO -> "Combo" }
+            // Short marks so the menu opens as the dial again (raven575 card "Dial, short labels" 18:59 UTC 12-31):
+            // a word longer than 4 characters turns any hold menu into a straight list.
+            val name = when (kind) { com.herdofhelpers.helperboard.core.PadKind.NUMBER -> "1 2"
+                com.herdofhelpers.helperboard.core.PadKind.ARROWS -> "←→"; com.herdofhelpers.helperboard.core.PadKind.COMBO -> "1←" }
             val on = mode == Mode.NUMBERS && padShown == kind
             actions[(if (on) "✓" else "") + name] = { padNow = kind; mode = Mode.NUMBERS; render() }
         }
-        for (k in keys) if (k.kind != KeyKind.SETTINGS) actions[k.label] = { onKey(k) }
+        for (k in keys) if (k.kind != KeyKind.SETTINGS) actions[if (k.kind == KeyKind.MODE_TAKES) "🗂️" else k.label] = { onKey(k) }
         hidePreview(); showAlternates(tv, actions.keys.toList(), p); altActions = actions; buzz(tv)
     }
 
