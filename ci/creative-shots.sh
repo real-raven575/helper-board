@@ -37,6 +37,13 @@ taptext() {  # tap the first view whose text contains $1
   local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$b"
   [[ -n "${y2:-}" ]] && adb shell input tap $(((x1+x2)/2)) $(((y1+y2)/2))
 }
+scrollto() {  # scroll the page until the first view whose text or name starts with $1 sits near the top
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 0
+  local b; b=$(adb shell cat /sdcard/ui.xml | tr -d '\r' | tr '>' '\n' | grep -E "(text|content-desc)=\"$1" | head -1 \
+    | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -c '0-9\n' ' ')
+  local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<<"$b"
+  [[ -n "${y2:-}" && "$y1" -gt 500 ]] && adb shell input swipe 300 "$y1" 300 400 800
+}
 for cfg in "cover-upright 904x2316 420 0" "cover-sideways 904x2316 420 1" "inner-upright 1856x2160 420 0" "inner-sideways 1856x2160 420 1"; do
   read -r NAME SIZE DENS ROT <<<"$cfg"
   echo "=== Creative shots: $NAME ==="
@@ -59,6 +66,12 @@ for cfg in "cover-upright 904x2316 420 0" "cover-sideways 904x2316 420 1" "inner
       sleep 1; shot "$NAME-settings-$n-more$k"
     done
   done
+  # A whole dial cell with its note (CRTV-0148 check of build 177): Key buzz strength scrolled to the upper part.
+  if [[ "$NAME" == cover-upright ]]; then
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    adb shell am start -W -f 0x10008000 -n "$ACT" --es open "'⭐ Everyday'" --es settingsMode advanced >/dev/null 2>&1 || true
+    sleep 2; scrollto "Key buzz strength"; sleep 1; shot "$NAME-settings-01-dial"
+  fi
   # Phone preview check (CRTV-0148 check of build 172): tap a chip low on the Number pad part; the changed row
   # should scroll up above the docked preview.
   if [[ "$NAME" == cover-upright ]]; then
@@ -88,8 +101,10 @@ for cfg in "cover-upright 904x2316 420 0" "cover-sideways 904x2316 420 1" "inner
   adb shell am start -W -f 0x10008000 -n "$ACT" --ez focusTry true >/dev/null 2>&1 || true
   sleep 2; tapbox; sleep 3; shot "$NAME-keyboard-abc"
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-  # The hold-123 list (CRTV-0147 owed shot): the keyboard holds 123 by itself once (CI hook).
+  # The hold-123 list (CRTV-0147 owed shot): the keyboard holds 123 by itself once (CI hook). The turn is set again
+  # first (build 177: the cover-sideways list came out upright).
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  adb shell settings put system user_rotation "$ROT"; sleep 2
   adb shell am start -W -f 0x10008000 -n "$ACT" --ez focusTry true --ez tryHold true >/dev/null 2>&1 || true
   sleep 2; tapbox; sleep 3; shot "$NAME-keyboard-hold123"
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true

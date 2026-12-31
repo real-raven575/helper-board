@@ -99,6 +99,7 @@ class VaultActivity : Activity() {
         // Turning the phone rebuilds this page: come back at the same spot and fade in (Settings = saved state + fade).
         savedInstanceState?.let { b ->
             savedScroll = Triple(b.getInt("scrollY", 0), b.getInt("listY", 0), b.getInt("detailY", 0))
+            refocusTry = b.getBoolean("tryFocused", false)
             if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 outer.alpha = 0f
                 outer.animate().alpha(1f).setStartDelay(60).setDuration(280).setInterpolator(ease).start()
@@ -170,6 +171,12 @@ class VaultActivity : Activity() {
         if (intent.hasExtra(EXTRA_OPEN)) savedScroll = null  // a link to a part wins over the old spot
         touchedCard = null  // coming back: the saved spot below, not a tapped part
         build()
+        // Turning the phone while typing in the try box: keep typing there, so the keyboard stays up and its keys glide
+        // to their new places (CRTV-0147 check of build 177: the keyboard closed when Settings rebuilt).
+        if (refocusTry) { refocusTry = false; tryBox?.let { box -> box.post {
+            box.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(box, InputMethodManager.SHOW_IMPLICIT)
+        } } }
         // Back from sharing or saving a file: the page, the list and the right side return to exactly where you were
         // (raven575 12-12: it came back at the top of the part every time you exported).
         savedScroll?.let { (page, list, detail) ->
@@ -185,7 +192,10 @@ class VaultActivity : Activity() {
         super.onSaveInstanceState(outState)
         outState.putInt("scrollY", (root.parent as? ScrollView)?.scrollY ?: 0)
         outState.putInt("listY", listPane?.scrollY ?: 0); outState.putInt("detailY", detailPane?.scrollY ?: 0)
+        outState.putBoolean("tryFocused", tryBox?.hasFocus() == true)
     }
+    /** Typing in the try box when the phone turned: the box keeps the keyboard after the page rebuilds. */
+    private var refocusTry = false
 
     /** Where the page, list and right side were scrolled when you left (null = start at the top). */
     private var savedScroll: Triple<Int, Int, Int>? = null

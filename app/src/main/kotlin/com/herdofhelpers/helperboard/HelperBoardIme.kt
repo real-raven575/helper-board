@@ -609,7 +609,9 @@ class HelperBoardIme : InputMethodService() {
         val k = minOf(1.0, availDp / wDp)
         val left = ((availDp - wDp * k) / 2.0).coerceAtLeast(0.0)
         val frame = FrameLayout(this)
-        val from = glideFrom ?: HashMap(padBoxes)
+        val turning = glideFrom != null && SystemClock.uptimeMillis() < glideUntil
+        val from = (if (turning) glideFrom else null) ?: HashMap(padBoxes)
+        if (!turning) glideFrom = null else if (isInputViewShown && root?.alpha == 1f) glideFrom = null  // used up on screen
         val glide = android.animation.ValueAnimator.areAnimatorsEnabled() && from.isNotEmpty()
         val ease = android.view.animation.PathInterpolator(0.45f, 0f, 0.25f, 1f)
         val newBoxes = HashMap<String, android.graphics.RectF>()
@@ -647,7 +649,7 @@ class HelperBoardIme : InputMethodService() {
         // CI screenshots only: open the hold-123 list on its own, so the list can be pictured (CRTV-0147 owed shot).
         if (testHold) { testHold = false; main.postDelayed({
             keyViews.firstOrNull { it.first.kind == KeyKind.MODE_NUMBERS || it.first.kind == KeyKind.MODE_ABC }?.second?.performLongClick()
-        }, 900) }
+        }, 1600) }
         if (recorder == null && deferBox != null) {
             if (boxId(info) == deferBox && SystemClock.uptimeMillis() - deferAt < DEFER_MS) {
                 val text = heldLive.toString().trim(); heldLive.setLength(0)
@@ -1190,12 +1192,15 @@ class HelperBoardIme : InputMethodService() {
         // The pad's keys glide from where they were before the turn. Android redraws once inside the turn while the
         // window is still the old size (Creative's build 172 check: ~70 ms of a cut-off pad, then a snap), so keep the
         // old boxes, hide that first drawing, and glide on the real one.
-        glideFrom = HashMap(padBoxes)
+        // The app may also close and reopen the keyboard during the turn (Settings rebuilds), so the old boxes wait up
+        // to 1.5 s for the first drawing that is really on screen.
+        if (padBoxes.isNotEmpty()) { glideFrom = HashMap(padBoxes); glideUntil = SystemClock.uptimeMillis() + 1_500 }
         super.onConfigurationChanged(newConfig)
         root?.alpha = 0f
         // Folding, opening or turning the phone: redraw with the layout remembered for this screen.
-        root?.post { root?.alpha = 1f; render(); glideFrom = null }
+        root?.post { root?.alpha = 1f; render() }
     }
+    private var glideUntil = 0L
     /** The pad's key boxes from before a turn (null when not turning). */
     private var glideFrom: Map<String, android.graphics.RectF>? = null
 
@@ -1212,8 +1217,9 @@ class HelperBoardIme : InputMethodService() {
         val keys = Layouts.modeStrip(prefs.showEmoji, showSystemKeys = true).filter { it.kind != here }
             .sortedBy { if (it.kind == KeyKind.SETTINGS) 0 else 1 }
         val actions = LinkedHashMap<String, () -> Unit>()
-        for (k in keys) actions[k.label] = { onKey(k) }
-        // The three number pads live in this same hold list (Creative CRTV-0147: "options under the 123 button").
+        // ⚙ first (under the thumb), then the number pads side by side in the order Number, Arrows, Combo
+        // (Creative CRTV-0147: "options under the 123 button"; check of build 177: keep the three together), then the rest.
+        keys.firstOrNull { it.kind == KeyKind.SETTINGS }?.let { k -> actions[k.label] = { onKey(k) } }
         val cls = padClass()
         for (kind in com.herdofhelpers.helperboard.core.NumberPads.offered(cls)) {
             val name = when (kind) { com.herdofhelpers.helperboard.core.PadKind.NUMBER -> "Number"
@@ -1221,6 +1227,7 @@ class HelperBoardIme : InputMethodService() {
             val on = mode == Mode.NUMBERS && padShown == kind
             actions[(if (on) "✓" else "") + name] = { padNow = kind; mode = Mode.NUMBERS; render() }
         }
+        for (k in keys) if (k.kind != KeyKind.SETTINGS) actions[k.label] = { onKey(k) }
         hidePreview(); showAlternates(tv, actions.keys.toList(), p); altActions = actions; buzz(tv)
     }
 
