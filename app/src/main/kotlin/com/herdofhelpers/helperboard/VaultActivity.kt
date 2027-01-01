@@ -1036,7 +1036,7 @@ class VaultActivity : Activity() {
         toggle("Hold lists open as a fan (slide toward a choice; off = straight list)", prefs.holdCompass) { prefs.holdCompass = it }
         text("The first choice is picked from the start: lift without sliding to type it. It opens toward the middle of the keyboard, never under your thumb.")
         fanPreviewBox()
-        stepper("Background darkness", 0, 90, prefs.fanDim, "%", 2) { replayFan { prefs.fanDim = it } }
+        stepper("Background darkness (dial backing; higher = labels read clearer)", 0, 95, prefs.fanDim, "%", 2) { replayFan { prefs.fanDim = it } }
         stepper("Background grows out over", 0, 2000, prefs.fanGrowMs, "ms", 50) { replayFan { prefs.fanGrowMs = it } }
         stepper("Choice text size (keys are 20)", 14, 40, prefs.fanTextSp, "sp", 1) { replayFan { prefs.fanTextSp = it } }
         stepper("First choice: distance from the thumb", 0, 80, prefs.fanDefaultPushDp, "dp", 1) { replayFan { prefs.fanDefaultPushDp = it } }
