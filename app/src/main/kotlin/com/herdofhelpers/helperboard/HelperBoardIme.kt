@@ -3025,7 +3025,16 @@ class HelperBoardIme : InputMethodService() {
         notice = WHISPER_READING; refreshSuggestions()
         Thread({
             val began = SystemClock.uptimeMillis()
-            val text = Whisper.read(this, audio, spellings, lead = lead)
+            val read = Whisper.read(this, audio, spellings, lead = lead)
+            // Live voice marks laughs, but this whole-take re-read used to replace those words and drop the marks
+            // (no laugh was marked in any of raven575's 10 takes checked 12-31). Listen to the whole take again here.
+            val lw = com.herdofhelpers.helperboard.core.LaughMarks.STYLES.getOrNull(prefs.laughStyle)?.second
+            val text = if (read == null || lw == null) read else runCatching {
+                val det = (laughDetector ?: LaughDetector(this).also { laughDetector = it })
+                    .also { it.threshold = com.herdofhelpers.helperboard.core.LaughMarks.threshold(prefs.laughEasy) }
+                if (!det.available) read
+                else com.herdofhelpers.helperboard.core.LaughMarks.place(read, det.listen(audio, 0L until (audio.length() - com.herdofhelpers.helperboard.core.Wav.HEADER_BYTES).coerceAtLeast(0L)), lw.first, lw.second)
+            }.getOrDefault(read)
             val secs = "%.1f".format((SystemClock.uptimeMillis() - began) / 1000.0)
             main.post {
                 pendingFixes.remove(fix)
