@@ -913,6 +913,7 @@ class VaultActivity : Activity() {
             prefs.storageCapMb) { prefs.storageCapMb = it }
         basic { choice("Voice language", listOf("English" to "en-US", "Español" to "es-US"), prefs.language) { prefs.language = it } }
         basic { toggle("Live voice: words appear as I talk (offline)", prefs.liveVoice) { prefs.liveVoice = it } }
+        toggle("Mark pauses with … (a second or more between words, when a take is read as a whole)", prefs.pauseMarks) { prefs.pauseMarks = it }
         choice("Mark laughter in live voice (offline sound model)",
             listOf("Off" to -1) + com.herdofhelpers.helperboard.core.LaughMarks.STYLES.mapIndexed { i, st -> st.first to i },
             prefs.laughStyle) { prefs.laughStyle = it }

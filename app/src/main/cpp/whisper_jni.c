@@ -36,6 +36,7 @@ Java_com_herdofhelpers_helperboard_Whisper_nativeTranscribe(JNIEnv *env, jclass 
     p.print_special = false;
     p.print_timestamps = false;
     p.suppress_blank = true;
+    p.token_timestamps = true;
     const char *pr = prompt ? (*env)->GetStringUTFChars(env, prompt, NULL) : NULL;
     p.initial_prompt = pr;
 
@@ -46,15 +47,32 @@ Java_com_herdofhelpers_helperboard_Whisper_nativeTranscribe(JNIEnv *env, jclass 
     if (pr) (*env)->ReleaseStringUTFChars(env, prompt, pr);
     if (rc != 0) return NULL;
 
+    // Words, with " …" where you paused a second or more between words (raven575 card "In the typed text" 00:39 UTC
+    // 01-01). The Kotlin side drops the marks when Settings > Mark pauses is off.
     int segs = whisper_full_n_segments(ctx);
-    size_t len = 0;
-    for (int i = 0; i < segs; i++) len += strlen(whisper_full_get_segment_text(ctx, i));
-    char *buf = malloc(len + 1);
+    size_t cap = 256, len = 0;
+    char *buf = malloc(cap);
     if (!buf) return NULL;
     buf[0] = 0;
-    for (int i = 0; i < segs; i++) strcat(buf, whisper_full_get_segment_text(ctx, i));
-    jbyteArray out = (*env)->NewByteArray(env, (jsize) strlen(buf));
-    (*env)->SetByteArrayRegion(env, out, 0, (jsize) strlen(buf), (const jbyte *) buf);
+    int64_t prevEnd = -1;
+    whisper_token eot = whisper_token_eot(ctx);
+    for (int i = 0; i < segs; i++) {
+        int toks = whisper_full_n_tokens(ctx, i);
+        for (int j = 0; j < toks; j++) {
+            whisper_token_data d = whisper_full_get_token_data(ctx, i, j);
+            if (d.id >= eot) continue;
+            const char *t = whisper_full_get_token_text(ctx, i, j);
+            size_t tl = strlen(t);
+            int pause = prevEnd >= 0 && d.t0 - prevEnd >= 100 && t[0] == ' ';
+            size_t need = len + tl + (pause ? 5 : 0) + 1;
+            if (need > cap) { while (cap < need) cap *= 2; char *nb = realloc(buf, cap); if (!nb) { free(buf); return NULL; } buf = nb; }
+            if (pause) { memcpy(buf + len, " \xE2\x80\xA6", 4); len += 4; }
+            memcpy(buf + len, t, tl); len += tl; buf[len] = 0;
+            prevEnd = d.t1;
+        }
+    }
+    jbyteArray out = (*env)->NewByteArray(env, (jsize) len);
+    (*env)->SetByteArrayRegion(env, out, 0, (jsize) len, (const jbyte *) buf);
     free(buf);
     return out;
 }

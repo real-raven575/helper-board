@@ -319,6 +319,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("finishVoiceBeforeSend", true)
         set(v) = sp.edit().putBoolean("finishVoiceBeforeSend", v).apply()
 
+    /** Settings "Mark pauses with …" (raven575 01-01: marks in the typed text, with an option in Settings). */
+    var pauseMarks: Boolean
+        get() = sp.getBoolean("pauseMarks", true)
+        set(v) = sp.edit().putBoolean("pauseMarks", v).apply()
     var hiddenTypeLive: Boolean
         get() = sp.getBoolean("hiddenTypeLive", true)
         set(v) = sp.edit().putBoolean("hiddenTypeLive", v).apply()

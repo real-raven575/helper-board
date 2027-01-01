@@ -83,16 +83,21 @@ object Whisper {
             if (samples.size < 16_000 / 2) return null   // under half a second: nothing to read
             val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
             // Taught words first, then the words just before this stretch, so it carries on the same sentence.
-            val prompt = listOfNotNull(hints.takeIf { it.isNotEmpty() }?.joinToString(", "), lead?.takeLast(200)?.ifBlank { null })
+            // The app's own words help too: "swipe" and "voice to text" came out as other words (12-31 take check).
+            val prompt = listOfNotNull((hints + APP_WORDS).distinct().joinToString(", "), lead?.takeLast(200)?.ifBlank { null })
                 .joinToString(" ").ifEmpty { null }
             val bytes = nativeTranscribe(handle, samples, threads, prompt) ?: run { problem = "Whisper couldn't read this take"; return null }
             problem = null
-            return com.herdofhelpers.helperboard.core.DictationJoin.dropLoops(clean(String(bytes, Charsets.UTF_8))).takeIf { it.isNotEmpty() }
+            val said = String(bytes, Charsets.UTF_8).let { if (Prefs(context).pauseMarks) it else it.replace(" …", "") }
+            return com.herdofhelpers.helperboard.core.DictationJoin.dropLoops(clean(said)).takeIf { it.isNotEmpty() }
         } catch (t: Throwable) {
             problem = "Whisper stopped: ${t.javaClass.simpleName}"
             return null
         }
     }
+
+    /** Words of the app itself, given to Whisper as hints with your taught words. */
+    private val APP_WORDS = listOf("swipe", "voice to text", "Helper Board", "keyboard", "inbox")
 
     /** Frees the model's memory (about 100 MB) when the keyboard goes away. */
     fun release() = synchronized(lock) { if (handle != 0L) { nativeFree(handle); handle = 0L } }
