@@ -20,7 +20,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/whisper.cpp whisper-build)
 
 add_library(hbwhisper SHARED whisper_jni.c)
 target_compile_options(hbwhisper PRIVATE -O3)
-target_link_libraries(hbwhisper PRIVATE whisper log)
+target_link_libraries(hbwhisper PRIVATE whisper log m)
 
 # A second copy for older arm64 chips without the dot-product / half-float maths (raven575 12-20: an Android 11
 # tablet crashed when Whisper started). Same code, plain armv8-a, built as its own project so its libraries don't
